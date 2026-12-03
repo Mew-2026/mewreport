@@ -14,7 +14,15 @@ and produces an Excel reconciliation report.
    Either way, the rows read are shown on the page in an editable grid (next to the photo, when it is
    one) before anything is matched: fix misread models or quantities, add or delete rows, then
    *Check against invoices*. *Save as Excel* keeps the corrected sheet for reuse without credits.
-2. **Invoices** - an invoice that arrives only as a **scanned copy** cannot be read (the app says so in plain words):
+2. **Scanned invoices** (a picture of the paper) are read automatically on the server with open-source
+   OCR (`scan_reader.py`, `invoice_ocr.py`): the table is cut into its cells by its printed grid lines (plain image
+   maths, no OpenCV) and each cell is read by PaddleOCR's PP-OCRv3 text-recognition model (Apache-2.0, in
+   `models/`, run with onnxruntime). Each line is found by its HSN / UOM cell, and every line is checked against
+   the invoice's own arithmetic: Qty x Rate = Taxable value (a missed or misread quantity is taken from value /
+   rate when that is a whole number), and the lines must add up to the printed Total. The result page says per
+   scanned invoice how many lines and pieces were read and whether every check passed, or lists what to look at.
+   Only the first copy is read. About 1 second per page.
+   If a scan cannot be read, the **Invoice Excel format** remains as a fallback:
    type its lines into the **Invoice Excel format** (`public/invoice_template.xlsx`, download under Invoices:
    Invoice No, Date, then Sr | Item code | Description | Qty | Rate | Taxable value, and a TOTAL row) and upload it
    with the other invoices. Every line is checked (Qty x Rate = Taxable value, lines add up to TOTAL) and mistakes

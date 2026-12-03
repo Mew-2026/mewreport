@@ -17,6 +17,7 @@ sys.path.insert(0, ROOT)
 
 from invoice_parser import combine_invoices, is_scanned, read_invoice  # noqa: E402
 from invoice_excel import read_invoice_excel  # noqa: E402
+from scan_reader import read_scanned_invoice  # noqa: E402
 from export_table import to_pdf, to_xlsx  # noqa: E402
 from loading_sheet_excel import read_sheet_excel, write_template  # noqa: E402
 from loading_sheet_ocr import read_sheet  # noqa: E402
@@ -51,10 +52,16 @@ def parse_invoice():
     except Exception as e:
         return jsonify(error=f"{f.filename}: could not read this PDF ({type(e).__name__}). Is it the original invoice PDF?"), 422
     if not inv["lines"]:
-        if is_scanned(io.BytesIO(data)):
-            return jsonify(error=f"{f.filename} is a scanned copy (a picture of the paper), so its lines cannot be read. "
-                                 "Ask Luminous for the original PDF, or type the lines into the Invoice Excel format "
-                                 "(download it under Invoices) and upload that instead."), 422
+        if is_scanned(io.BytesIO(data)):   # a picture of the paper: read it with open-source OCR (scan_reader)
+            try:
+                inv = read_scanned_invoice(data, f.filename)
+            except Exception as e:
+                return jsonify(error=f"{f.filename} is a scanned copy and could not be read ({type(e).__name__}). "
+                                     "Ask Luminous for the original PDF, or use the Invoice Excel format."), 422
+            if not inv["lines"]:
+                return jsonify(error=f"{f.filename} is a scanned copy and no invoice lines could be read from it. "
+                                     "Ask Luminous for the original PDF, or use the Invoice Excel format."), 422
+            return jsonify(dict(inv, file=f.filename))
         return jsonify(error=f"{f.filename}: no invoice lines found - is this a Luminous tax invoice PDF?"), 422
     return jsonify(dict(inv, file=f.filename))
 
@@ -159,7 +166,8 @@ def run():
         return jsonify(error=f"{type(e).__name__}: {e}"), 500
 
     return jsonify(
-        invoices=[{k: i.get(k) for k in ("invoice_no", "date", "recipient", "file", "printed_total_qty")}
+        invoices=[{k: i.get(k) for k in ("invoice_no", "date", "recipient", "file", "printed_total_qty", "source", "problems")}
+                  | {"pcs": sum(l["qty"] for l in i["lines"]), "lines": len(i["lines"])}
                   for i in inv["invoices"]],
         duplicates=inv["duplicates"],
         sheet_total=sheet["total"],

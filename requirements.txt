@@ -5,3 +5,5 @@ rapidfuzz
 openpyxl
 pdfplumber
 reportlab
+numpy
+onnxruntime

@@ -326,6 +326,11 @@
   .rm { display: inline-flex; align-items: center; height: 22px; margin-left: 6px; padding: 0 8px; border: 1px dashed var(--line2); border-radius: 99px;
         background: transparent; color: var(--muted); font: 600 11px Inter, system-ui, sans-serif; cursor: pointer; vertical-align: middle; }
   .rm:hover { border-color: var(--bad); color: var(--bad); background: var(--bad-bg); }
+  /* a scanned invoice: how it was read */
+  .scan { margin-top: 8px; padding: 8px 12px; border-radius: 10px; font-size: 13px; border: 1px solid var(--line); background: var(--card2); }
+  .scan.ok { border-color: var(--ok-line); background: var(--ok-bg); color: var(--ok); }
+  .scan.bad { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn); }
+  .scan ul { margin: 4px 0 0 18px; padding: 0; color: var(--text); }
   /* "please check these rows": sheet models not on the invoice, with one-click fixes */
   .fixpanel { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: var(--radius);
               box-shadow: var(--shadow); padding: 14px 16px; margin-bottom: 16px; animation: rise .35s ease both; }
@@ -546,7 +551,7 @@
             <input id="invoice" name="invoice" type="file" accept="application/pdf,.xlsx,.xlsm,.csv" multiple>
             <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div>
             <div class="t">Drop invoices or <u>browse</u></div>
-            <div class="h">Original invoice PDFs · select all for the load<br>Scanned copy? Type it into the Invoice Excel format</div>
+            <div class="h">Invoice PDFs — original or scanned · select all for the load</div>
             <a class="fmt" href="invoice_template.xlsx" download="invoice_format.xlsx">⬇ Invoice Excel format (for scans)</a>
             <div class="files"></div>
           </div>
@@ -618,7 +623,7 @@
   </div>
   <section id="result" class="result" role="tabpanel">
     <div class="result-h">
-      <div><h2>Loading sheet vs invoices</h2><div class="meta" id="title"></div><div id="verdict"></div></div>
+      <div><h2>Loading sheet vs invoices</h2><div class="meta" id="title"></div><div id="verdict"></div><div id="scannote"></div></div>
       <div class="dl"><a class="btn sm" id="dl" download>⬇ Excel report</a></div>
     </div>
     <div class="stats" id="stats"></div>
@@ -828,7 +833,7 @@ async function readInvoices(status) {
   if (key === invoicesKey) return invoices;
   invoices = []; invoicesKey = "";
   for (const [i, f] of files.entries()) {
-    status(`Reading invoice ${i + 1} of ${files.length}: ${f.name}…`);
+    status(`Reading invoice ${i + 1} of ${files.length}: ${f.name}… (a scanned copy takes up to a minute)`);
     const fd = new FormData(); fd.append("invoice", f);
     invoices.push(await post("/api/invoice", fd));
   }
@@ -1117,6 +1122,16 @@ $("f").addEventListener("submit", async e => {
   } finally { busy(1, false); }
 });
 
+// ---------------- invoices that were scanned copies: say how they were read and whether every check passed
+function scanNote() {
+  const scans = (data.invoices || []).filter(i => i.source === "scan");
+  $("scannote").innerHTML = scans.map(i => {
+    const ok = !(i.problems || []).length;
+    return `<div class="scan ${ok ? "ok" : "bad"}">${ok ? "✔" : "⚠"} Invoice ${esc(i.invoice_no || i.file)} was a <b>scanned copy</b>, read automatically: ${i.lines} lines, ${i.pcs} pcs` +
+      (ok ? ` — every line and the printed total check out.` : ` — please check on the scan:<ul>${i.problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>`) + `</div>`;
+  }).join("");
+}
+
 // ---------------- "please check these rows": loading-sheet models that are not on the invoice, with one-click fixes
 function sheetRowsOf(r) {   // the editor rows behind a result row (its sheet line numbers count non-empty rows)
   const filled = sheet.rows.filter(x => x.model || x.qty);
@@ -1264,7 +1279,8 @@ $("gp-list").addEventListener("click", e => { const b = e.target.closest("button
 function render(animate = true) {
   const d = data, count = s => d.rows.filter(r => r.result === s).length;
   const open = count("INCORRECT") + count("PARTLY MATCHED");
-  $("title").textContent = d.invoices.map(i => `${i.invoice_no} (${i.date})`).join(" + ") + ` · ${d.invoices[0].recipient || ""}`;
+  const who = d.invoices.map(i => i.recipient).find(Boolean);
+  $("title").textContent = d.invoices.map(i => `${i.invoice_no} (${i.date})`).join(" + ") + (who ? ` · ${who}` : "");
   const man = count("MATCHED"), part = count("PARTLY MATCHED");
   $("verdict").innerHTML = verdictHTML(open, d.rows.length, "rows") +
     (man ? ` <span class="verdict man">⇄ ${man} matched by hand</span>` : "") +
@@ -1283,6 +1299,7 @@ function render(animate = true) {
   }
   groupsPanel();
   fixPanel();
+  scanNote();
   const tabs = [["ALL", "All", d.rows.length], ["INCORRECT", "Incorrect", count("INCORRECT")],
     ["PARTLY MATCHED", "Partly", part], ["MATCHED", "Matched", man], ["CORRECT", "Correct", count("CORRECT")]]
     .filter(([k, , n]) => n || ["ALL", "INCORRECT", "CORRECT"].includes(k) || k === filter);
