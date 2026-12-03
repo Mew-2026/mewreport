@@ -21,7 +21,7 @@ from rapidfuzz import fuzz
 
 from invoice_parser import model_sort_key
 from mastersheet import code_key
-from reconcile import SUGGEST_SCORE
+from reconcile import SUGGEST_SCORE, merged_model
 
 
 def _model_kgs(master, model):
@@ -54,9 +54,10 @@ def weight_recon(recon_rows, inv, master, rate_per_kg):
     missing from the master altogether takes rate / Rate per kg of its main line (flagged NOT IN MASTER)."""
     from rate_check import find_by_desc
 
+    merged = {r["invoice_model"] for r in recon_rows if "H/L" in (r["invoice_model"] or "")}
     lines_by_model = defaultdict(list)
     for l in inv["lines"]:
-        lines_by_model[l["model"]].append(l)
+        lines_by_model[merged_model(l["model"], merged)].append(l)   # H and L lines of a sheet "HL" model count together
     # invoice kg/pc per billed model, for models not in the master: rate / Rate per kg (not rounded), from the
     # line with the most pcs (the first such line on a tie)
     inv_kg = {}

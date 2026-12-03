@@ -24,7 +24,9 @@ def normalize(model):
 
     Only known handwriting / reading slips are corrected; nothing is guessed:
       ILTO / ILT0 -> ILTJ, ILT1 -> ILTT, UCTI -> UCTT, 4-digit Amaze ST -> STJ (J often lost),
-      LPTT12150HL -> LPTT12150H (stray L), and a trailing PRO -> P (P at the end means Pro).
+      ILTT18048N -> ILTT18048 and ILTT32060TT -> ILTT32060 (extra letters after an inverter model),
+      and a trailing PRO -> P (P at the end means Pro). An H/L solar model written "HL" or "LH" is kept as
+      it is: it means a mix of H and L pieces (see hl_merge).
     """
     m = re.sub(r"[^A-Z0-9]", "", str(model).upper())
     m = re.sub(r"PRO$", "P", m)
@@ -33,8 +35,34 @@ def normalize(model):
     m = re.sub(r"^UCT[I1]", "UCTT", m)
     m = re.sub(r"^EC[O0](\d{5})", r"ECO\1", m)   # Eco Charge: EC018000 / ECO18000
     m = re.sub(r"^(\d{4})ST(P?)$", r"\1STJ\2", m)   # only the 4-digit Amaze models (2042ST); RC18000ST stays
-    m = re.sub(r"^(LPTT121[25]0H)L(P?)$", r"\1\2", m)
+    m = re.sub(r"^(ILT[TJ]\d{5})(?:N|TT)(P?)$", r"\1\2", m)   # ILTT18048N, ILTT32060TT -> ILTT18048, ILTT32060
     return m
+
+
+def hl_merge(sheet_keys, invoice_keys):
+    """The loading sheet often writes a solar model as "LPTT12200HL" / "LPT1240LH" for a mix of H and L pieces.
+    When the sheet has no separate H or L row for that model, its H and L invoice lines are compared with it
+    as one model "LPTT12200H/L". Returns {key: merged key} for the sheet key and both invoice keys."""
+    sheet_keys, invoice_keys, out = set(sheet_keys), set(invoice_keys), {}
+    for k in sheet_keys:
+        m = re.match(r"^(.*\d)(HL|LH)(P?)$", k)
+        if not m:
+            continue
+        base, pro = m.group(1), m.group(3)
+        h, l = base + "H" + pro, base + "L" + pro
+        if (h in invoice_keys or l in invoice_keys) and h not in sheet_keys and l not in sheet_keys:
+            merged = base + "H/L" + pro
+            out.update({k: merged, h: merged, l: merged})
+    return out
+
+
+def merged_model(model, merged_keys):
+    """Invoice model -> the H/L model it was merged into on this load (or itself)."""
+    for mk in merged_keys:
+        base, pro = mk.split("H/L")
+        if model in (base + "H" + pro, base + "L" + pro):
+            return mk
+    return model
 
 
 def suggest(key, candidates):
@@ -96,8 +124,9 @@ def reconcile(sheet, inv):
     can be matched by hand on the page. Sheet rows with the same model are added up."""
     multi = len(inv["invoices"]) > 1
     agg = defaultdict(lambda: {"qty": 0, "lines": [], "codes": set(), "descs": set()})
+    hl = hl_merge({normalize(r["model"]) for r in sheet["rows"]}, {l["model"] for l in inv["lines"]})
     for l in inv["lines"]:
-        a = agg[l["model"]]
+        a = agg[hl.get(l["model"], l["model"])]
         a["qty"] += l["qty"]
         a["lines"].append((l["invoice_no"], l["sr"]))
         a["codes"].add(l["code"])
@@ -105,7 +134,8 @@ def reconcile(sheet, inv):
 
     sheet_by_key = {}   # model key -> sheet rows with that model, in sheet order
     for r in sheet["rows"]:
-        sheet_by_key.setdefault(normalize(r["model"]), []).append(r)
+        k = normalize(r["model"])
+        sheet_by_key.setdefault(hl.get(k, k), []).append(r)
     unmatched_inv = [k for k in agg if k not in sheet_by_key]
     unmatched_sheet = [k for k in sheet_by_key if k not in agg]
 

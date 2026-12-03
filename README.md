@@ -59,6 +59,10 @@ and produces an Excel reconciliation report.
 Rate/Kg), loaded vs invoiced in pieces, kg and Rs with the difference, and the model-wise annexure (loaded
 and invoiced pcs, kg/pc, loaded kg, invoiced kg, difference, remark). The combined PDF opens with it.
 
+The loading sheet's own shorthand is understood: a solar model written "HL" / "LH" (LPTT12200HL, LPT1240LH) is a
+mix of H and L pieces and is compared with the invoice's H + L lines together, shown as "LPTT12200H/L";
+ILTT18048N and ILTT32060TT are read as ILTT18048 and ILTT32060.
+
 Mastersheet rows without an item code (models added by hand, e.g. "48AP180TT", "ILTT 18060 PRO") are used by model.
 
 Models are read from descriptions by family (PC, RC, EC, SC, LM, TC, TZ, BC, NEO, ILTT/ILTJ, LPTT, ASTT, LPT, IGSTJ, 48AP,
