@@ -10,3 +10,4 @@ reports/
 *.ocr.json
 __pycache__/
 !public/loading_sheet_template.xlsx
+!public/invoice_template.xlsx

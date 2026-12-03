@@ -197,7 +197,7 @@
   .btn.ghost .spin { border-color: var(--line2); border-top-color: var(--accent); }
   .btn.sm { height: var(--h-btn-sm); padding: 0 14px; font-size: 13px; border-radius: 9px; }
 
-  .msg { font-size: 14px; color: var(--muted); min-height: 1.5em; }
+  .msg { font-size: 14px; color: var(--muted); min-height: 1.5em; white-space: pre-line; }   /* multi-line messages (invoice Excel checks) keep their line breaks */
   .msg.err { color: var(--bad); font-weight: 600; }
   .progress { height: 4px; border-radius: 4px; background: var(--bg2); overflow: hidden; margin-top: 16px; display: none; }
   .progress.on { display: block; }
@@ -541,12 +541,13 @@
           </div>
         </div>
         <div class="col">
-          <div class="lbl-row"><label class="lbl" for="invoice">Invoice PDFs <span class="opt">· one or more</span></label></div>
+          <div class="lbl-row"><label class="lbl" for="invoice">Invoices <span class="opt">· one or more</span></label></div>
           <div class="drop">
-            <input id="invoice" name="invoice" type="file" accept="application/pdf" multiple>
+            <input id="invoice" name="invoice" type="file" accept="application/pdf,.xlsx,.xlsm,.csv" multiple>
             <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div>
             <div class="t">Drop invoices or <u>browse</u></div>
-            <div class="h">System-generated PDFs · select all for the load</div>
+            <div class="h">Original invoice PDFs · select all for the load<br>Scanned copy? Type it into the Invoice Excel format</div>
+            <a class="fmt" href="invoice_template.xlsx" download="invoice_format.xlsx">⬇ Invoice Excel format (for scans)</a>
             <div class="files"></div>
           </div>
         </div>

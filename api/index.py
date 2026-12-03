@@ -15,7 +15,8 @@ from flask import Flask, jsonify, request, send_from_directory
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from invoice_parser import combine_invoices, read_invoice  # noqa: E402
+from invoice_parser import combine_invoices, is_scanned, read_invoice  # noqa: E402
+from invoice_excel import read_invoice_excel  # noqa: E402
 from export_table import to_pdf, to_xlsx  # noqa: E402
 from loading_sheet_excel import read_sheet_excel, write_template  # noqa: E402
 from loading_sheet_ocr import read_sheet  # noqa: E402
@@ -38,12 +39,23 @@ def parse_invoice():
     f = request.files.get("invoice")
     if not f:
         return jsonify(error="No invoice PDF uploaded"), 400
+    data = f.read()
+    if os.path.splitext(f.filename or "")[1].lower() in (".xlsx", ".xlsm", ".csv"):   # a scanned invoice typed into Excel
+        try:
+            inv = read_invoice_excel(data, f.filename)
+        except ValueError as e:
+            return jsonify(error=str(e)), 422
+        return jsonify(dict(inv, file=f.filename))
     try:
-        inv = read_invoice(io.BytesIO(f.read()))
+        inv = read_invoice(io.BytesIO(data))
     except Exception as e:
-        return jsonify(error=f"{f.filename}: could not read PDF ({type(e).__name__}: {e})"), 422
+        return jsonify(error=f"{f.filename}: could not read this PDF ({type(e).__name__}). Is it the original invoice PDF?"), 422
     if not inv["lines"]:
-        return jsonify(error=f"{f.filename}: no line items found"), 422
+        if is_scanned(io.BytesIO(data)):
+            return jsonify(error=f"{f.filename} is a scanned copy (a picture of the paper), so its lines cannot be read. "
+                                 "Ask Luminous for the original PDF, or type the lines into the Invoice Excel format "
+                                 "(download it under Invoices) and upload that instead."), 422
+        return jsonify(error=f"{f.filename}: no invoice lines found - is this a Luminous tax invoice PDF?"), 422
     return jsonify(dict(inv, file=f.filename))
 
 

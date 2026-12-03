@@ -14,7 +14,12 @@ and produces an Excel reconciliation report.
    Either way, the rows read are shown on the page in an editable grid (next to the photo, when it is
    one) before anything is matched: fix misread models or quantities, add or delete rows, then
    *Check against invoices*. *Save as Excel* keeps the corrected sheet for reuse without credits.
-2. **Invoices** (system-generated PDFs) are read from their text layer by position: the table's
+2. **Invoices** - an invoice that arrives only as a **scanned copy** cannot be read (the app says so in plain words):
+   type its lines into the **Invoice Excel format** (`public/invoice_template.xlsx`, download under Invoices:
+   Invoice No, Date, then Sr | Item code | Description | Qty | Rate | Taxable value, and a TOTAL row) and upload it
+   with the other invoices. Every line is checked (Qty x Rate = Taxable value, lines add up to TOTAL) and mistakes
+   are named line by line (`invoice_excel.py`).
+   **Invoices** (system-generated PDFs) are read from their text layer by position: the table's
    column lines and header labels locate each cell, so the result does not depend on how the
    PDF stores its text. First copy only; pcs read are checked against the printed total
    (`invoice_parser.py`).

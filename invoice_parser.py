@@ -229,6 +229,16 @@ def read_invoice(path):
     }
 
 
+def is_scanned(path):
+    """True for a PDF whose first page is a picture (a scan of the paper invoice), not the original PDF:
+    a full-page image, and none of the invoice's own labels in a usable text layer."""
+    with pdfplumber.open(path) as pdf:
+        page = pdf.pages[0]
+        text = (page.extract_text() or "").upper().replace(" ", "")
+        big = any((im["x1"] - im["x0"]) * (im["bottom"] - im["top"]) > 0.5 * page.width * page.height for im in page.images)
+    return big and not ("INV.NO" in text and "ITEMCODE" in text)
+
+
 def combine_invoices(invoices, names=None):
     """Merge several parsed invoices for one load. The same invoice uploaded twice is counted once."""
     names = names or [None] * len(invoices)
